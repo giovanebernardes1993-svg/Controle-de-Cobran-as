@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#252b29">
+  <title>Arquitetura Verde | Controle de cobranças</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">AV</div>
+        <div>
+          <h1>Arquitetura Verde</h1>
+          <p>Controle de projetos e cobranças</p>
+        </div>
+      </div>
+
+      <nav class="actions" aria-label="Ações do sistema">
+        <button class="btn" id="backupBtn" type="button">Baixar backup</button>
+        <button class="btn" id="importBtn" type="button">Importar backup</button>
+        <button class="btn" id="connectDriveBtn" type="button">Vincular arquivo no Drive</button>
+        <button class="btn" id="csvBtn" type="button">Exportar CSV</button>
+        <button class="btn" id="pdfBtn" type="button">Exportar PDF</button>
+        <button class="btn danger" id="clearExamplesBtn" type="button">Limpar exemplos</button>
+        <button class="btn primary" id="newProjectBtn" type="button">＋ Novo projeto</button>
+        <input id="backupFileInput" type="file" accept=".json,application/json" hidden>
+      </nav>
+    </header>
+
+    <section class="save-control" aria-label="Estado do salvamento">
+      <div class="save-copy">
+        <strong>Salvamento dos dados</strong>
+        <p class="drive-status" id="driveStatus" role="status">Salvamento local ativo neste navegador.</p>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Resumo financeiro">
+      <div class="stat-group">
+        <h2 class="stat-group-title">Contratos</h2>
+        <article class="stat">
+          <span class="label">Valor contratado</span>
+          <strong class="value" id="totalContracted">R$ 0,00</strong>
+        </article>
+        <article class="stat">
+          <span class="label">Base para divisão</span>
+          <strong class="value" id="totalBase">R$ 0,00</strong>
+        </article>
+      </div>
+
+      <div class="stat-group">
+        <h2 class="stat-group-title">Recebimentos</h2>
+        <article class="stat green">
+          <span class="label">Total recebido</span>
+          <strong class="value" id="totalReceived">R$ 0,00</strong>
+        </article>
+        <article class="stat">
+          <span class="label">Em aberto</span>
+          <strong class="value" id="totalOpen">R$ 0,00</strong>
+        </article>
+      </div>
+
+      <div class="stat-group">
+        <h2 class="stat-group-title">Divisão profissional</h2>
+        <article class="stat">
+          <span class="label">Recebido por Everton</span>
+          <strong class="value" id="totalEverton">R$ 0,00</strong>
+        </article>
+        <article class="stat">
+          <span class="label">Recebido por Giovane</span>
+          <strong class="value" id="totalGiovane">R$ 0,00</strong>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="projectsTitle">
+      <div class="panel-head">
+        <div class="panel-title">
+          <h2 id="projectsTitle">Projetos e cobranças</h2>
+          <span class="count" id="projectCount">0 projetos</span>
+        </div>
+
+        <nav class="years" id="yearFilters" aria-label="Filtrar projetos por ano">
+          <button class="year active" type="button" data-year="all">Todos os anos</button>
+        </nav>
+      </div>
+
+      <div class="filters">
+        <div class="field">
+          <label class="visually-hidden" for="searchInput">Buscar projeto ou cliente</label>
+          <input id="searchInput" type="search" placeholder="Buscar projeto ou cliente">
+        </div>
+
+        <label class="visually-hidden" for="statusFilter">Filtrar por situação</label>
+        <select id="statusFilter">
+          <option value="unpaid">Em aberto / parcial</option>
+          <option value="all">Todos, incluindo pagos</option>
+          <option value="open">Em aberto</option>
+          <option value="partial">Parcial</option>
+          <option value="paid">Pago</option>
+        </select>
+      </div>
+
+      <div class="warning" id="warningMessage" role="alert"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Projeto / cliente</th>
+              <th scope="col">Data</th>
+              <th scope="col">Área × valor/m²</th>
+              <th scope="col">Contrato</th>
+              <th scope="col">Serviços externos</th>
+              <th scope="col">Recebido</th>
+              <th scope="col">Em aberto</th>
+              <th scope="col">Situação</th>
+              <th scope="col">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="projectRows"></tbody>
+        </table>
+        <div class="empty" id="emptyMessage" hidden>
+          <strong>Nenhum projeto encontrado.</strong>
+          <span>Cadastre um projeto ou altere os filtros.</span>
+        </div>
+      </div>
+
+      <footer class="foot">
+        Os dados são salvos neste navegador. Use o backup ou vincule um arquivo para manter uma cópia.
+      </footer>
+    </section>
+  </main>
+
+  <section class="overlay" id="projectOverlay" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle" hidden>
+    <div class="modal">
+      <header class="modal-head">
+        <div>
+          <h2 id="projectModalTitle">Novo projeto</h2>
+          <p>Informe os dados do contrato e a divisão profissional.</p>
+        </div>
+        <button class="x close-modal" type="button" aria-label="Fechar">×</button>
+      </header>
+
+      <form id="projectForm" class="modal-body">
+        <input type="hidden" id="projectId">
+
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="projectName">Nome do projeto</label>
+            <input class="form-control" id="projectName" name="name" required maxlength="160">
+          </div>
+
+          <div class="form-field">
+            <label for="projectClient">Cliente</label>
+            <input class="form-control" id="projectClient" name="client" required maxlength="160">
+          </div>
+
+          <div class="form-field">
+            <label for="projectDate">Data do contrato</label>
+            <input class="form-control" id="projectDate" name="date" type="date" required>
+          </div>
+
+          <div class="form-field">
+            <label for="projectArea">Área (m²)</label>
+            <input class="form-control" id="projectArea" name="area" type="number" min="0.01" step="0.01" required>
+          </div>
+
+          <div class="form-field">
+            <label for="projectPricePerM2">Valor por m² (R$)</label>
+            <input class="form-control" id="projectPricePerM2" name="pricePerM2" type="number" min="0" step="0.01" required>
+          </div>
+
+          <div class="form-field full">
+            <label for="projectTotal">Valor total do contrato (R$)</label>
+            <input class="form-control" id="projectTotal" name="total" type="text" readonly>
+          </div>
+
+          <div class="form-field">
+            <label for="evertonPercent">Percentual do Everton</label>
+            <input class="form-control" id="evertonPercent" name="evertonPercent" type="number" min="0" max="100" step="0.01" value="70" required>
+          </div>
+
+          <div class="form-field">
+            <label for="giovanePercent">Percentual do Giovane</label>
+            <input class="form-control" id="giovanePercent" name="giovanePercent" type="number" min="0" max="100" step="0.01" value="30" required>
+          </div>
+
+          <div class="form-field full">
+            <div class="split-preview" id="projectSplitPreview">
+              <span>Everton: R$ 0,00</span>
+              <span>Giovane: R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn close-modal" type="button">Cancelar</button>
+          <button class="btn primary" type="submit">Salvar projeto</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="overlay" id="paymentOverlay" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle" hidden>
+    <div class="modal">
+      <header class="modal-head">
+        <div>
+          <h2 id="paymentModalTitle">Registrar recebimento</h2>
+          <p id="paymentProjectLabel"></p>
+        </div>
+        <button class="x close-modal" type="button" aria-label="Fechar">×</button>
+      </header>
+
+      <form id="paymentForm" class="modal-body">
+        <input type="hidden" id="paymentProjectId">
+        <input type="hidden" id="paymentId">
+
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="paymentDate">Data do pagamento</label>
+            <input class="form-control" id="paymentDate" name="date" type="date" required>
+          </div>
+
+          <div class="form-field">
+            <label for="paymentBy">Quem cadastrou</label>
+            <input class="form-control" id="paymentBy" name="by" required maxlength="100">
+          </div>
+
+          <div class="form-field full">
+            <label for="paymentDescription">Descrição do pagamento</label>
+            <input class="form-control" id="paymentDescription" name="description" maxlength="160">
+          </div>
+
+          <div class="form-field">
+            <label for="paymentEvertonAmount">Valor do Everton (R$)</label>
+            <input class="form-control" id="paymentEvertonAmount" name="evertonAmount" type="number" min="0" step="0.01" value="0" required>
+          </div>
+
+          <div class="form-field">
+            <label for="paymentGiovaneAmount">Valor do Giovane (R$)</label>
+            <input class="form-control" id="paymentGiovaneAmount" name="giovaneAmount" type="number" min="0" step="0.01" value="0" required>
+          </div>
+
+          <div class="form-field full">
+            <div class="split-preview" id="paymentPreview">
+              <span>Total recebido: R$ 0,00</span>
+              <span>Saldo em aberto: R$ 0,00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn close-modal" type="button">Cancelar</button>
+          <button class="btn primary" type="submit">Salvar recebimento</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="overlay" id="externalOverlay" role="dialog" aria-modal="true" aria-labelledby="externalModalTitle" hidden>
+    <div class="modal">
+      <header class="modal-head">
+        <div>
+          <h2 id="externalModalTitle">Registrar serviço externo</h2>
+          <p id="externalProjectLabel"></p>
+        </div>
+        <button class="x close-modal" type="button" aria-label="Fechar">×</button>
+      </header>
+
+      <form id="externalForm" class="modal-body">
+        <input type="hidden" id="externalProjectId">
+
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="externalDescription">Serviço contratado</label>
+            <input class="form-control" id="externalDescription" name="description" required maxlength="160">
+          </div>
+
+          <div class="form-field">
+            <label for="externalSupplier">Fornecedor</label>
+            <input class="form-control" id="externalSupplier" name="supplier" maxlength="120">
+          </div>
+
+          <div class="form-field">
+            <label for="externalAmount">Valor (R$)</label>
+            <input class="form-control" id="externalAmount" name="amount" type="number" min="0.01" step="0.01" required>
+          </div>
+
+          <div class="form-field">
+            <label for="externalDate">Data do pagamento</label>
+            <input class="form-control" id="externalDate" name="date" type="date" required>
+          </div>
+
+          <div class="form-field">
+            <label for="externalBy">Quem cadastrou</label>
+            <input class="form-control" id="externalBy" name="by" required maxlength="100">
+          </div>
+
+          <div class="form-field full">
+            <div class="split-preview" id="externalPreview"></div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn close-modal" type="button">Cancelar</button>
+          <button class="btn primary" type="submit">Registrar serviço externo</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="overlay" id="receiptOverlay" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle" hidden>
+    <div class="modal">
+      <header class="modal-head">
+        <div>
+          <h2 id="receiptModalTitle">Gerar recibo</h2>
+          <p id="receiptProjectLabel"></p>
+        </div>
+        <button class="x close-modal" type="button" aria-label="Fechar">×</button>
+      </header>
+
+      <form id="receiptForm" class="modal-body">
+        <input type="hidden" id="receiptProjectId">
+        <input type="hidden" id="receiptPaymentId">
+
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="receiptProfessional">Profissional que emite o recibo</label>
+            <select class="form-control" id="receiptProfessional" required>
+              <option value="">Selecione</option>
+              <option value="giovane">Giovane S. Bernardes · CREA/RS 260812</option>
+              <option value="everton">Everton L. Nunes da Silva · CAU A58180-1</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="receiptDocument">CPF ou CNPJ do cliente</label>
+            <input class="form-control" id="receiptDocument" name="document" inputmode="numeric" maxlength="18">
+          </div>
+
+          <div class="form-field">
+            <label for="receiptCity">Cidade</label>
+            <input class="form-control" id="receiptCity" name="city" maxlength="100">
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn close-modal" type="button">Cancelar</button>
+          <button class="btn primary" type="submit">Visualizar recibo</button>
+        </div>
+      </form>
+    </div>
+  </section>
+</body>
+</html>
